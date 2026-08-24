@@ -29,6 +29,11 @@ ENV/
 .env
 .claude.json
 
+# Internal working notes and drafts. docs/ top level is the published
+# documentation (configuration.md, tools.md); anything not meant to ship goes
+# in docs/internal/ rather than being listed here file by file.
+docs/internal/
+
 # IDE
 .vscode/
 .idea/
