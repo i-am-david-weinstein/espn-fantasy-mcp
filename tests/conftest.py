@@ -187,7 +187,7 @@ def mock_player():
 def mock_espn_client() -> Mock:
     """Mock ESPNClient instance with sensible defaults."""
     client = Mock()
-    client.league.currentMatchupPeriod = 5
+    client.current_scoring_period = 5
     client.get_team.return_value = Mock(team_name="Test Team")
     client.modify_lineup.return_value = {
         "id": "txn-abc123",

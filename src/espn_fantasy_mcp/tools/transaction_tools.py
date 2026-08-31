@@ -132,7 +132,7 @@ async def handle_add_free_agent(arguments: dict) -> str:
                 "message": "Preview of add/drop transaction. Set confirm=true to execute.",
                 "team_id": team_id,
                 "team_name": team.team_name,
-                "scoring_period_id": scoring_period_id or client.league.currentMatchupPeriod,
+                "scoring_period_id": scoring_period_id or client.current_scoring_period,
                 "transaction": transaction_details,
                 "instructions": "To execute this transaction, call this tool again with confirm=true",
             }
@@ -236,7 +236,7 @@ async def handle_drop_player(arguments: dict) -> str:
                 "message": "Preview of drop transaction. Set confirm=true to execute.",
                 "team_id": team_id,
                 "team_name": team.team_name,
-                "scoring_period_id": scoring_period_id or client.league.currentMatchupPeriod,
+                "scoring_period_id": scoring_period_id or client.current_scoring_period,
                 "transaction": transaction_details,
                 "instructions": "To execute this transaction, call this tool again with confirm=true",
             }
@@ -364,7 +364,7 @@ async def handle_claim_waiver(arguments: dict) -> str:
                 "message": "Preview of waiver claim. Set confirm=true to execute.",
                 "team_id": team_id,
                 "team_name": team.team_name,
-                "scoring_period_id": scoring_period_id or client.league.currentMatchupPeriod,
+                "scoring_period_id": scoring_period_id or client.current_scoring_period,
                 "transaction": transaction_details,
                 "note": "Waiver claims are pending until processed during waiver period",
                 "instructions": "To execute this waiver claim, call this tool again with confirm=true",
@@ -450,7 +450,7 @@ async def handle_cancel_waiver(arguments: dict) -> str:
                 "team_id": team_id,
                 "team_name": team.team_name,
                 "transaction_id": transaction_id,
-                "scoring_period_id": scoring_period_id or client.league.currentMatchupPeriod,
+                "scoring_period_id": scoring_period_id or client.current_scoring_period,
                 "instructions": "To cancel this waiver claim, call this tool again with confirm=true",
             }
             return json.dumps(response, indent=2)

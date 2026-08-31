@@ -5,7 +5,6 @@ import pytest
 from unittest.mock import Mock, patch
 from espn_fantasy_mcp.tools import transaction_tools
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -34,7 +33,7 @@ def _make_espn_client(
     matching what handle_propose_trade passes to client.get_roster().
     """
     client = Mock()
-    client.league.currentMatchupPeriod = 5
+    client.current_scoring_period = 5
 
     # get_team returns a different mock depending on which team_id is passed
     def _get_team(tid):
@@ -717,7 +716,7 @@ def _make_league_with_transactions(transactions: list) -> Mock:
     team_b.team_name = "Team B"
 
     league = Mock()
-    league.currentMatchupPeriod = 5
+    league.current_week = 5
     league.teams = [team_a, team_b]
     league.player_map = {100: "Sender Player", 200: "Receiver Player"}
     league.espn_request.league_get.return_value = {"transactions": transactions}
@@ -998,7 +997,7 @@ class TestGetPendingTransactionsESPNClient:
     def test_no_transactions_key_returns_empty(self, mock_league_class):
         """If ESPN API returns no 'transactions' key, returns empty lists."""
         league = Mock()
-        league.currentMatchupPeriod = 5
+        league.current_week = 5
         league.teams = []
         league.espn_request.league_get.return_value = {}
         mock_league_class.return_value = league

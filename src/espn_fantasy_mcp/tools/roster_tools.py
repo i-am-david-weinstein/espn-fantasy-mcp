@@ -91,7 +91,7 @@ async def handle_modify_lineup(arguments: dict) -> str:
                 "message": "Preview of lineup changes. Set confirm=true to execute.",
                 "team_id": team_id,
                 "team_name": client.get_team(team_id).team_name,
-                "scoring_period_id": scoring_period_id or client.league.currentMatchupPeriod,
+                "scoring_period_id": scoring_period_id or client.current_scoring_period,
                 "moves": move_details,
                 "instructions": "To execute these changes, call this tool again with confirm=true",
             }

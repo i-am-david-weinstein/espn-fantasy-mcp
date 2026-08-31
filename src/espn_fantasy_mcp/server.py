@@ -138,7 +138,7 @@ async def modify_lineup(
         team_id: Team ID (1-based index)
         moves: List of lineup moves to make, each with player_id, from_slot, and to_slot
         league_id: ESPN League ID (defaults to configured league)
-        scoring_period_id: Scoring period (week) for changes (defaults to current period)
+        scoring_period_id: Scoring period for changes (a day in baseball; defaults to current period)
         season_year: Season year (defaults to current year)
         confirm: If false (default), returns a preview of changes. If true, executes the lineup changes.
     """
@@ -189,7 +189,7 @@ async def add_free_agent(
         add_player_id: ESPN player ID to add
         drop_player_id: ESPN player ID to drop (required if roster is full)
         league_id: ESPN League ID (defaults to configured league)
-        scoring_period_id: Scoring period (week) for transaction (defaults to current period)
+        scoring_period_id: Scoring period for transaction (a day in baseball; defaults to current period)
         season_year: Season year (defaults to current year)
         confirm: If false (default), returns a preview of transaction. If true, executes the add/drop transaction.
     """
@@ -221,7 +221,7 @@ async def drop_player(
         team_id: Team ID (1-based index)
         player_id: ESPN player ID to drop
         league_id: ESPN League ID (defaults to configured league)
-        scoring_period_id: Scoring period (week) for transaction (defaults to current period)
+        scoring_period_id: Scoring period for transaction (a day in baseball; defaults to current period)
         season_year: Season year (defaults to current year)
         confirm: If false (default), returns a preview of transaction. If true, executes the drop transaction.
     """
@@ -256,7 +256,7 @@ async def claim_waiver(
         drop_player_id: ESPN player ID to drop (required if roster is full)
         bid_amount: FAAB bid amount (defaults to 0 for free waiver claim)
         league_id: ESPN League ID (defaults to configured league)
-        scoring_period_id: Scoring period (week) for transaction (defaults to current period)
+        scoring_period_id: Scoring period for transaction (a day in baseball; defaults to current period)
         season_year: Season year (defaults to current year)
         confirm: If false (default), returns a preview of waiver claim. If true, executes the waiver claim.
     """
@@ -289,7 +289,7 @@ async def cancel_waiver(
         team_id: Team ID (1-based index)
         transaction_id: Transaction ID from the original waiver claim response
         league_id: ESPN League ID (defaults to configured league)
-        scoring_period_id: Scoring period (week) for transaction (defaults to current period)
+        scoring_period_id: Scoring period for transaction (a day in baseball; defaults to current period)
         season_year: Season year (defaults to current year)
         confirm: If false (default), returns a preview of cancellation. If true, executes the waiver claim cancellation.
     """
