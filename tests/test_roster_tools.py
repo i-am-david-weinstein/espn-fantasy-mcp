@@ -170,7 +170,7 @@ class TestHandleModifyLineupPreview:
     async def test_preview_uses_provided_scoring_period(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
-        """Test preview uses provided scoring_period_id over currentMatchupPeriod."""
+        """Test preview uses provided scoring_period_id over the current scoring period."""
         mock_espn_client.get_roster.return_value = [mock_player(player_id=111, lineup_slot="BE")]
         mock_client_class.return_value = mock_espn_client
 
@@ -189,12 +189,12 @@ class TestHandleModifyLineupPreview:
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
     @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
-    async def test_preview_falls_back_to_current_matchup_period(
+    async def test_preview_falls_back_to_current_scoring_period(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
-        """Test preview uses currentMatchupPeriod when scoring_period_id not provided."""
+        """Test preview uses the current scoring period when scoring_period_id not provided."""
         mock_espn_client.get_roster.return_value = [mock_player(player_id=111, lineup_slot="BE")]
-        mock_espn_client.league.currentMatchupPeriod = 7
+        mock_espn_client.current_scoring_period = 7
         mock_client_class.return_value = mock_espn_client
 
         result = await roster_tools.handle_modify_lineup(

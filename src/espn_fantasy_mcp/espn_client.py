@@ -95,6 +95,17 @@ class ESPNClient:
         result: Dict[str, Any] = response.json()
         return result
 
+    @property
+    def current_scoring_period(self) -> int:
+        """ESPN's current scoring period, which is what write requests expect.
+
+        A scoring period is a single day in baseball. It is not the same as
+        ``currentMatchupPeriod``, which counts matchup weeks: in late August a
+        baseball league is around matchup period 21 and scoring period 150.
+        """
+        period: int = self.league.current_week
+        return period
+
     def modify_lineup(
         self, team_id: int, moves: List[Dict[str, Any]], scoring_period_id: Optional[int] = None
     ) -> Dict[str, Any]:
@@ -106,7 +117,7 @@ class ESPNClient:
                 - player_id: ESPN player ID
                 - from_slot: Current lineup slot ID
                 - to_slot: Target lineup slot ID
-            scoring_period_id: Scoring period (week) for the changes (defaults to current)
+            scoring_period_id: Scoring period for the changes (a day in baseball; defaults to current)
 
         Returns:
             Transaction response from ESPN API
@@ -129,7 +140,7 @@ class ESPNClient:
         """
         # Default to current scoring period if not specified
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.current_scoring_period
 
         # Get the actual ESPN team ID from the team object
         # team_id parameter is 1-based index, but ESPN API needs actual team_id
@@ -175,7 +186,7 @@ class ESPNClient:
             team_id: Team ID (1-based index for consistency with read operations)
             add_player_id: ESPN player ID to add
             drop_player_id: Optional ESPN player ID to drop (required if roster is full)
-            scoring_period_id: Scoring period (week) for the transaction (defaults to current)
+            scoring_period_id: Scoring period for the transaction (a day in baseball; defaults to current)
 
         Returns:
             Transaction response from ESPN API
@@ -196,7 +207,7 @@ class ESPNClient:
         """
         # Default to current scoring period if not specified
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.current_scoring_period
 
         # Get the actual ESPN team ID from the team object
         espn_team = self.league.teams[team_id - 1]
@@ -234,7 +245,7 @@ class ESPNClient:
         Args:
             team_id: Team ID (1-based index for consistency with read operations)
             player_id: ESPN player ID to drop
-            scoring_period_id: Scoring period (week) for the transaction (defaults to current)
+            scoring_period_id: Scoring period for the transaction (a day in baseball; defaults to current)
 
         Returns:
             Transaction response from ESPN API
@@ -247,7 +258,7 @@ class ESPNClient:
         """
         # Default to current scoring period if not specified
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.current_scoring_period
 
         # Get the actual ESPN team ID from the team object
         espn_team = self.league.teams[team_id - 1]
@@ -285,7 +296,7 @@ class ESPNClient:
             add_player_id: ESPN player ID to claim off waivers
             drop_player_id: Optional ESPN player ID to drop (required if roster is full)
             bid_amount: FAAB bid amount (defaults to 0 for free waiver claim)
-            scoring_period_id: Scoring period (week) for the transaction (defaults to current)
+            scoring_period_id: Scoring period for the transaction (a day in baseball; defaults to current)
 
         Returns:
             Transaction response from ESPN API with isPending=True and transaction ID
@@ -307,7 +318,7 @@ class ESPNClient:
         """
         # Default to current scoring period if not specified
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.current_scoring_period
 
         # Get the actual ESPN team ID from the team object
         espn_team = self.league.teams[team_id - 1]
@@ -346,7 +357,7 @@ class ESPNClient:
         Args:
             team_id: Team ID (1-based index for consistency with read operations)
             transaction_id: Transaction ID from the original waiver claim response
-            scoring_period_id: Scoring period (week) for the transaction (defaults to current)
+            scoring_period_id: Scoring period for the transaction (a day in baseball; defaults to current)
 
         Returns:
             Transaction response from ESPN API with status="CANCELED"
@@ -369,7 +380,7 @@ class ESPNClient:
         """
         # Default to current scoring period if not specified
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.current_scoring_period
 
         # Get the actual ESPN team ID from the team object
         espn_team = self.league.teams[team_id - 1]
@@ -404,7 +415,7 @@ class ESPNClient:
         """
         params = {
             "view": "mTransactions2",
-            "scoringPeriodId": self.league.currentMatchupPeriod,
+            "scoringPeriodId": self.current_scoring_period,
         }
         filters = {
             "transactions": {"filterType": {"value": ["WAIVER", "TRADE_PROPOSAL", "TRADE_ACCEPT"]}}
@@ -561,7 +572,7 @@ class ESPNClient:
             Transaction response with status="PENDING" and transaction ID
         """
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.current_scoring_period
 
         proposing_team = self.league.teams[team_id - 1]
         proposing_actual_id = proposing_team.team_id
@@ -625,7 +636,7 @@ class ESPNClient:
             Transaction response with status="CANCELED"
         """
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.current_scoring_period
 
         espn_team = self.league.teams[team_id - 1]
         actual_team_id = espn_team.team_id
@@ -659,7 +670,7 @@ class ESPNClient:
             Transaction response from ESPN API
         """
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.current_scoring_period
 
         espn_team = self.league.teams[team_id - 1]
         actual_team_id = espn_team.team_id
@@ -695,7 +706,7 @@ class ESPNClient:
             Transaction response with status="EXECUTED"
         """
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.current_scoring_period
 
         espn_team = self.league.teams[team_id - 1]
         actual_team_id = espn_team.team_id

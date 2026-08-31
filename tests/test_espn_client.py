@@ -222,3 +222,66 @@ class TestESPNClient:
         assert player is None
         # With fuzzy matching disabled, should not provide any suggestions
         assert len(suggestions) == 0, "Should not provide suggestions when fuzzy_match=False"
+
+
+@pytest.mark.unit
+class TestCurrentScoringPeriod:
+    """Tests that write payloads carry a scoring period, not a matchup period.
+
+    ESPN's write API expects ``scoringPeriodId``: a day index in baseball,
+    running to ~186 over a season. ``currentMatchupPeriod`` counts matchup
+    weeks and tops out around 25, so sending it stamps transactions with the
+    wrong period. The two are only interchangeable in football, where a
+    scoring period and a matchup period are both one week.
+    """
+
+    def _league(self, current_week=150, current_matchup_period=21):
+        team = Mock()
+        team.team_id = 7
+        league = Mock()
+        league.current_week = current_week
+        league.currentMatchupPeriod = current_matchup_period
+        league.teams = [team]
+        return league
+
+    @patch("espn_fantasy_mcp.espn_client.League")
+    def test_reads_current_week_not_matchup_period(self, mock_league_class):
+        mock_league_class.return_value = self._league()
+
+        client = ESPNClient(league_id="123456")
+
+        assert client.current_scoring_period == 150
+
+    @pytest.mark.parametrize(
+        "call",
+        [
+            lambda c: c.modify_lineup(
+                team_id=1, moves=[{"player_id": 1, "from_slot": 16, "to_slot": 0}]
+            ),
+            lambda c: c.add_free_agent(team_id=1, add_player_id=1),
+            lambda c: c.drop_player(team_id=1, player_id=1),
+            lambda c: c.claim_waiver(team_id=1, add_player_id=1),
+            lambda c: c.accept_trade(team_id=1, transaction_id="txn-1"),
+            lambda c: c.decline_trade(team_id=1, transaction_id="txn-1"),
+        ],
+    )
+    @patch("espn_fantasy_mcp.espn_client.requests.post")
+    @patch("espn_fantasy_mcp.espn_client.League")
+    def test_writes_default_to_current_scoring_period(self, mock_league_class, mock_post, call):
+        mock_league_class.return_value = self._league()
+        mock_post.return_value = Mock(json=Mock(return_value={}), raise_for_status=Mock())
+
+        call(ESPNClient(league_id="123456", swid="{swid}"))
+
+        assert mock_post.call_args.kwargs["json"]["scoringPeriodId"] == 150
+
+    @patch("espn_fantasy_mcp.espn_client.requests.post")
+    @patch("espn_fantasy_mcp.espn_client.League")
+    def test_explicit_scoring_period_wins(self, mock_league_class, mock_post):
+        mock_league_class.return_value = self._league()
+        mock_post.return_value = Mock(json=Mock(return_value={}), raise_for_status=Mock())
+
+        client = ESPNClient(league_id="123456", swid="{swid}")
+        client.add_free_agent(team_id=1, add_player_id=1, scoring_period_id=42)
+
+        assert mock_post.call_args.kwargs["json"]["scoringPeriodId"] == 42
