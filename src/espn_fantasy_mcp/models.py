@@ -1,4 +1,4 @@
-"""Data models for ESPN Fantasy Baseball."""
+"""Data models for ESPN Fantasy Sports."""
 
 from dataclasses import dataclass, asdict, field
 from enum import Enum
@@ -16,7 +16,7 @@ class RosterStatus(str, Enum):
 
 @dataclass
 class Team:
-    """Represents a fantasy baseball team."""
+    """Represents a fantasy sports team."""
 
     team_id: int
     team_name: str
@@ -29,6 +29,7 @@ class Team:
     points_for: float = 0.0
     points_against: float = 0.0
     standing: int = 0
+    espn_team_id: Optional[int] = None
 
     def to_dict(self) -> dict:
         """Convert to dictionary."""
@@ -37,11 +38,11 @@ class Team:
 
 @dataclass
 class Player:
-    """Represents a fantasy baseball player."""
+    """Represents a fantasy sports player."""
 
     player_id: int
     name: str
-    team: str  # MLB team abbreviation
+    team: str  # Professional team abbreviation
     position: str
     eligible_slots: List[str] = field(default_factory=list)
     lineup_slot: Optional[str] = None

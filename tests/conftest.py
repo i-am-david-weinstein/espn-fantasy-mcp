@@ -188,6 +188,9 @@ def mock_espn_client() -> Mock:
     """Mock ESPNClient instance with sensible defaults."""
     client = Mock()
     client.league.currentMatchupPeriod = 5
+    client.validate_lineup.side_effect = lambda team_id, moves, period: (
+        5 if period is None else period
+    )
     client.get_team.return_value = Mock(team_name="Test Team")
     client.modify_lineup.return_value = {
         "id": "txn-abc123",

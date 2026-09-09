@@ -1,6 +1,6 @@
 # Tool Reference
 
-All tools use `league_id`, `season_year`, and (where applicable) `team_id` from your environment configuration by default. You only need to pass these explicitly to override them.
+All tools use the process-wide `ESPN_SPORT` (baseball by default). League and season default to configuration. Team read tools may default to `ESPN_TEAM_ID`; lineup and transaction tools require an explicit `team_id`. Team parameters are legacy 1-based list selectors. Team responses expose `espn_team_id` separately; transaction item team IDs are actual ESPN IDs.
 
 Transaction tools (`add_free_agent`, `drop_player`, `claim_waiver`, `propose_trade`, `cancel_trade`, `accept_trade`, `decline_trade`) use a **confirmation pattern**: the first call (default `confirm=false`) returns a preview; pass `confirm=true` to execute.
 
@@ -55,7 +55,7 @@ Get available free agents, optionally filtered by position.
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|
-| `position` | No | Filter by position: `C`, `1B`, `2B`, `SS`, `3B`, `OF`, `SP`, `RP`, `P` |
+| `position` | No | Baseball: `C`, `1B`, `2B`, `SS`, `3B`, `OF`, `SP`, `RP`, `P`. Football: `QB`, `RB`, `WR`, `TE`, `FLEX`, `D/ST`, `K`, and IDP positions |
 | `size` | No | Number of results to return (default: 50) |
 | `league_id` | No | ESPN League ID |
 | `season_year` | No | Season year |
@@ -63,7 +63,7 @@ Get available free agents, optionally filtered by position.
 ### `get_player_info`
 Look up a player by name. Supports fuzzy matching — if an exact match isn't found, similar names are suggested.
 
-Returns MLB team, position, fantasy eligibility, roster status, and actual/projected stats.
+Returns professional team, position, fantasy eligibility, roster status, and actual/projected stats.
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|
@@ -73,10 +73,16 @@ Returns MLB team, position, fantasy eligibility, roster status, and actual/proje
 
 ---
 
+Football add/drop, waiver and trade mutations (including cancellations) are unavailable. Pending transaction reads are supported with synthetic coverage only.
+
 ## Roster
 
 ### `modify_lineup`
-Move players between lineup slots. Validates all moves before executing; returns errors without making changes if any move is invalid.
+Move players between lineup slots with preview/confirmation. Football: `QB=0`, `RB=2`, `WR=4`, `TE=6`, `D/ST=16`, `K=17`, `BE=20`, `IR=21`, `FLEX=23`. Baseball bench remains `16`. Slot IDs are sport-specific; player eligibility determines valid targets.
+
+A fresh roster and professional schedule are checked for preview and again before submission. Same-slot, duplicate-player, stale-source, ineligible and locked moves are rejected. Missing schedule data fails closed. Only the current `status.transactionScoringPeriod` is supported (daily in baseball, weekly in football), even when explicitly supplied. ESPN enforces league-specific roster rules.
+
+Success requires `EXECUTED` plus a fresh roster showing every requested destination. Timeouts, server errors, malformed responses, pending status or failed verification return failure/uncertainty without retrying. Inspect ESPN before resubmitting. See [validation details](sport-support.md).
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|

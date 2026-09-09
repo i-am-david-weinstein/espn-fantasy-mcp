@@ -1,4 +1,5 @@
 """Unit tests for data models."""
+
 import pytest
 from espn_fantasy_mcp.models import Team, Player, LeagueSettings, RosterStatus
 
@@ -32,7 +33,7 @@ class TestTeam:
             ties=0,
             points_for=500.0,
             points_against=450.0,
-            standing=1
+            standing=1,
         )
 
         assert team.team_id == 1
@@ -52,7 +53,7 @@ class TestTeam:
             owners=["Owner 1"],
             primary_owner="Owner 1",
             wins=10,
-            losses=5
+            losses=5,
         )
 
         assert team.ties == 0
@@ -84,7 +85,7 @@ class TestPlayer:
             position="SS",
             eligible_slots=["SS", "2B", "UTIL"],
             lineup_slot="SS",
-            injury_status="ACTIVE"
+            injury_status="ACTIVE",
         )
 
         assert player.player_id == 12345
@@ -95,12 +96,7 @@ class TestPlayer:
 
     def test_player_defaults(self):
         """Test Player default values."""
-        player = Player(
-            player_id=12345,
-            name="Test Player",
-            team="NYY",
-            position="SS"
-        )
+        player = Player(player_id=12345, name="Test Player", team="NYY", position="SS")
 
         assert player.eligible_slots == []
         assert player.lineup_slot is None
@@ -119,7 +115,7 @@ class TestPlayer:
             roster_status=RosterStatus.ROSTERED,
             fantasy_team_id=0,
             fantasy_team_name="Test Team",
-            fantasy_team_abbrev="TEST"
+            fantasy_team_abbrev="TEST",
         )
 
         assert player.roster_status == RosterStatus.ROSTERED
@@ -150,7 +146,7 @@ class TestLeagueSettings:
             team_count=12,
             playoff_team_count=6,
             reg_season_count=162,
-            scoring_type="H2H_CATEGORY"
+            scoring_type="H2H_CATEGORY",
         )
 
         assert settings.league_id == "123456"
@@ -168,7 +164,7 @@ class TestLeagueSettings:
             team_count=12,
             playoff_team_count=6,
             reg_season_count=162,
-            scoring_type="H2H_CATEGORY"
+            scoring_type="H2H_CATEGORY",
         )
 
         assert settings.acquisition_settings == {}

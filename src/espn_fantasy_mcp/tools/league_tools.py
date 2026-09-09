@@ -1,6 +1,7 @@
 """League-related MCP tools."""
 
 import json
+from espn_fantasy_mcp.errors import safe_error
 from espn_fantasy_mcp.espn_client import ESPNClient
 from espn_fantasy_mcp.config import Config
 
@@ -31,7 +32,7 @@ async def handle_get_league_settings(arguments: dict) -> str:
         response = {
             "success": False,
             "error": type(e).__name__,
-            "message": str(e),
+            "message": safe_error(e),
         }
         return json.dumps(response, indent=2)
 
@@ -62,6 +63,6 @@ async def handle_get_standings(arguments: dict) -> str:
         response = {
             "success": False,
             "error": type(e).__name__,
-            "message": str(e),
+            "message": safe_error(e),
         }
         return json.dumps(response, indent=2)

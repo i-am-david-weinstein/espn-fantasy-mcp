@@ -15,6 +15,8 @@ class Config:
     ESPN_S2: Optional[str] = os.getenv("ESPN_S2")
     ESPN_SWID: Optional[str] = os.getenv("ESPN_SWID")
 
+    ESPN_SPORT: str = os.getenv("ESPN_SPORT", "baseball").strip().lower()
+
     # Optional defaults
     ESPN_LEAGUE_ID: Optional[str] = os.getenv("ESPN_LEAGUE_ID")
     ESPN_SEASON_YEAR: int = int(os.getenv("ESPN_SEASON_YEAR", "2024"))

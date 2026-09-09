@@ -69,7 +69,6 @@ class TestHandleModifyLineupPreview:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_preview_success(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -92,7 +91,6 @@ class TestHandleModifyLineupPreview:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_preview_does_not_execute(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -112,7 +110,6 @@ class TestHandleModifyLineupPreview:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_preview_includes_move_details(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -143,7 +140,6 @@ class TestHandleModifyLineupPreview:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_preview_includes_team_info(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -166,7 +162,6 @@ class TestHandleModifyLineupPreview:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_preview_uses_provided_scoring_period(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -188,11 +183,10 @@ class TestHandleModifyLineupPreview:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
-    async def test_preview_falls_back_to_current_matchup_period(
+    async def test_preview_uses_validated_transaction_period(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
-        """Test preview uses currentMatchupPeriod when scoring_period_id not provided."""
+        """Test preview uses validated transaction period, not matchup period."""
         mock_espn_client.get_roster.return_value = [mock_player(player_id=111, lineup_slot="BE")]
         mock_espn_client.league.currentMatchupPeriod = 7
         mock_client_class.return_value = mock_espn_client
@@ -206,11 +200,10 @@ class TestHandleModifyLineupPreview:
         )
 
         response = json.loads(result)
-        assert response["scoring_period_id"] == 7
+        assert response["scoring_period_id"] == 5
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_preview_includes_confirm_instructions(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -231,7 +224,6 @@ class TestHandleModifyLineupPreview:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_preview_multiple_moves(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -264,7 +256,6 @@ class TestHandleModifyLineupMoveValidationErrors:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_player_not_on_roster(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -288,7 +279,6 @@ class TestHandleModifyLineupMoveValidationErrors:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_wrong_from_slot(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -314,7 +304,6 @@ class TestHandleModifyLineupMoveValidationErrors:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_multiple_validation_errors_all_reported(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -341,7 +330,6 @@ class TestHandleModifyLineupMoveValidationErrors:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_validation_error_blocks_execution(
         self, mock_client_class, mock_espn_client, mock_env_vars
     ):
@@ -369,7 +357,6 @@ class TestHandleModifyLineupExecute:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_execute_success(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -394,7 +381,6 @@ class TestHandleModifyLineupExecute:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_execute_calls_modify_lineup_with_correct_args(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -421,11 +407,10 @@ class TestHandleModifyLineupExecute:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_execute_delegates_scoring_period_to_client_when_not_provided(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
-        """Test that omitting scoring_period_id passes None to delegate resolution to the client."""
+        """Test that the period resolved by validation is passed to execution."""
         mock_espn_client.get_roster.return_value = [mock_player(player_id=111, lineup_slot="BE")]
         mock_client_class.return_value = mock_espn_client
 
@@ -441,12 +426,11 @@ class TestHandleModifyLineupExecute:
         mock_espn_client.modify_lineup.assert_called_once_with(
             team_id=1,
             moves=[{"player_id": 111, "from_slot": 16, "to_slot": 0}],
-            scoring_period_id=None,
+            scoring_period_id=5,
         )
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_execute_includes_move_details_and_raw_response(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -500,7 +484,7 @@ class TestHandleModifyLineupErrorHandling:
         response = json.loads(result)
         assert response["success"] is False
         assert response["error"] == "ConnectionError"
-        assert "API unavailable" in response["message"]
+        assert "transport details withheld" in response["message"]
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
@@ -563,7 +547,7 @@ class TestHandleModifyLineupErrorHandling:
         assert response["success"] is False
         assert response["error"] == "RuntimeError"
         assert "Failed to modify lineup" in response["message"]
-        assert "unexpected error" in response["message"]
+        assert "transport details withheld" in response["message"]
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
@@ -601,11 +585,10 @@ class TestHandleModifyLineupErrorHandling:
         response = json.loads(result)
         assert response["success"] is False
         assert response["error"] == "ValueError"
-        assert "invalid configuration" in response["message"]
+        assert "transport details withheld" in response["message"]
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_api_error_during_execution(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -634,7 +617,6 @@ class TestHandleModifyLineupDefaults:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_uses_default_league_id_from_config(
         self, mock_client_class, mock_espn_client, mock_player, monkeypatch
     ):
@@ -659,7 +641,6 @@ class TestHandleModifyLineupDefaults:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_uses_default_season_year_from_config(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -679,7 +660,6 @@ class TestHandleModifyLineupDefaults:
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     async def test_omitting_confirm_defaults_to_preview(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars
     ):
@@ -700,7 +680,6 @@ class TestHandleModifyLineupDefaults:
         mock_espn_client.modify_lineup.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch("espn_fantasy_mcp.tools.roster_tools.POSITION_MAP", MOCK_POSITION_MAP)
     @patch("espn_fantasy_mcp.tools.roster_tools.ESPNClient")
     async def test_unknown_slot_id_falls_back_to_string(
         self, mock_client_class, mock_espn_client, mock_player, mock_env_vars

@@ -5,7 +5,7 @@
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-MCP (Model Context Protocol) server providing access to ESPN Fantasy Baseball data, for use with Claude Code and other MCP clients.
+MCP (Model Context Protocol) server providing access to ESPN Fantasy Baseball and Football data, for use with Claude Code and other MCP clients.
 
 ## Features
 
@@ -15,6 +15,8 @@ MCP (Model Context Protocol) server providing access to ESPN Fantasy Baseball da
 - Browse and add free agents, submit waiver claims
 - Modify lineups
 - Propose, accept, decline, and cancel trades
+
+Football supports league/team/player reads and confirmed lineup changes. Baseball remains the default, including its existing add/drop, waiver and trade tools. Football add/drop, waiver and trade mutations are disabled pending validation. See [sport support and validation](docs/sport-support.md).
 
 ## Quick Start
 
@@ -39,6 +41,10 @@ claude mcp add --scope user --transport stdio espn-fantasy \
 ```
 
 Keep the curly braces in the SWID value. `uvx` handles installation automatically — no separate install step needed.
+
+For football, set `ESPN_SPORT=football` in your private MCP environment and select the correct league and season. Omit it (or use `baseball`) for existing baseball configurations. Run separate MCP server configurations for different sports.
+
+Supply cookies through a private environment or secret manager; never paste actual cookies into chat, source, shared configuration, or shell command arguments/history. The examples above contain placeholders only.
 
 ### 3. Verify
 

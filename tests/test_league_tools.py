@@ -84,7 +84,7 @@ class TestLeagueTools:
         response = json.loads(result)
         assert response["success"] is False
         assert response["error"] == "ConnectionError"
-        assert "API connection failed" in response["message"]
+        assert "transport details withheld" in response["message"]
 
     @pytest.mark.asyncio
     @patch("espn_fantasy_mcp.tools.league_tools.ESPNClient")
@@ -190,4 +190,4 @@ class TestLeagueTools:
         response = json.loads(result)
         assert response["success"] is False
         assert response["error"] == "ValueError"
-        assert "Invalid league ID" in response["message"]
+        assert "transport details withheld" in response["message"]

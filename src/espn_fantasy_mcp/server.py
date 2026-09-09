@@ -1,4 +1,4 @@
-"""MCP server implementation for ESPN Fantasy Baseball."""
+"""MCP server implementation for ESPN Fantasy Sports."""
 
 import logging
 from typing import Optional
@@ -14,7 +14,10 @@ from espn_fantasy_mcp.tools import (
 )
 
 logger = logging.getLogger(__name__)
-mcp = FastMCP("espn-fantasy")
+mcp = FastMCP(
+    "espn-fantasy",
+    instructions="Sport is selected by ESPN_SPORT (baseball default, football supported). Team IDs are 1-based list selectors; espn_team_id is the actual ESPN ID. Football supports reads and confirmed lineup changes only; add/drop, waivers and trades are disabled. Lineup submission is never automatically retried.",
+)
 
 
 @mcp.tool()
@@ -26,7 +29,7 @@ async def get_league_settings(
 
     Args:
         league_id: ESPN League ID (found in league URL)
-        season_year: Season year (defaults to current year if not specified)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
     """
     return await league_tools.handle_get_league_settings(
         {"league_id": league_id, "season_year": season_year}
@@ -42,7 +45,7 @@ async def get_standings(
 
     Args:
         league_id: ESPN League ID
-        season_year: Season year (defaults to current year)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
     """
     return await league_tools.handle_get_standings(
         {"league_id": league_id, "season_year": season_year}
@@ -60,7 +63,7 @@ async def get_team(
     Args:
         team_id: Team ID (1-based index)
         league_id: ESPN League ID
-        season_year: Season year (defaults to current year)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
     """
     return await team_tools.handle_get_team(
         {"league_id": league_id, "team_id": team_id, "season_year": season_year}
@@ -78,7 +81,7 @@ async def get_roster(
     Args:
         team_id: Team ID (1-based index)
         league_id: ESPN League ID
-        season_year: Season year (defaults to current year)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
     """
     return await team_tools.handle_get_roster(
         {"league_id": league_id, "team_id": team_id, "season_year": season_year}
@@ -96,8 +99,8 @@ async def get_free_agents(
 
     Args:
         league_id: ESPN League ID
-        season_year: Season year (defaults to current year)
-        position: Filter by position (C, 1B, 2B, SS, 3B, OF, SP, RP, P)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
+        position: Sport-specific filter: baseball C/1B/2B/SS/3B/OF/SP/RP/P; football QB/RB/WR/TE/FLEX/D/ST/K and IDP positions
         size: Number of players to return (default: 50)
     """
     return await player_tools.handle_get_free_agents(
@@ -116,7 +119,7 @@ async def get_player_info(
     Args:
         player_name: Player's full name (e.g., 'Shohei Ohtani', 'Aaron Judge')
         league_id: ESPN League ID
-        season_year: Season year (defaults to current year)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
     """
     return await player_tools.handle_get_player_info(
         {"player_name": player_name, "league_id": league_id, "season_year": season_year}
@@ -136,10 +139,10 @@ async def modify_lineup(
 
     Args:
         team_id: Team ID (1-based index)
-        moves: List of lineup moves to make, each with player_id, from_slot, and to_slot
+        moves: List of player_id/from_slot/to_slot moves. Football QB=0, BE=20, IR=21; baseball BE=16. Eligibility and game locks are checked.
         league_id: ESPN League ID (defaults to configured league)
-        scoring_period_id: Scoring period (week) for changes (defaults to current period)
-        season_year: Season year (defaults to current year)
+        scoring_period_id: Current transaction scoring period (daily in baseball, weekly in football); other periods are rejected
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
         confirm: If false (default), returns a preview of changes. If true, executes the lineup changes.
     """
     return await roster_tools.handle_modify_lineup(
@@ -165,7 +168,7 @@ async def get_pending_transactions(
     Args:
         league_id: ESPN League ID (defaults to configured league)
         team_id: Team ID (1-based index). If omitted, returns all pending transactions league-wide.
-        season_year: Season year (defaults to current year)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
     """
     return await transaction_tools.handle_get_pending_transactions(
         {"league_id": league_id, "team_id": team_id, "season_year": season_year}
@@ -182,7 +185,7 @@ async def add_free_agent(
     season_year: Optional[int] = None,
     confirm: bool = False,
 ) -> str:
-    """Add a free agent to your team, optionally dropping a player. Uses a confirmation pattern: first call (confirm=false) previews the changes, second call (confirm=true) executes them. If your roster is full, you must specify a player to drop.
+    """Baseball only; unavailable for football. Add a free agent to your team, optionally dropping a player. Uses a confirmation pattern: first call (confirm=false) previews the changes, second call (confirm=true) executes them. If your roster is full, you must specify a player to drop.
 
     Args:
         team_id: Team ID (1-based index)
@@ -190,7 +193,7 @@ async def add_free_agent(
         drop_player_id: ESPN player ID to drop (required if roster is full)
         league_id: ESPN League ID (defaults to configured league)
         scoring_period_id: Scoring period (week) for transaction (defaults to current period)
-        season_year: Season year (defaults to current year)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
         confirm: If false (default), returns a preview of transaction. If true, executes the add/drop transaction.
     """
     return await transaction_tools.handle_add_free_agent(
@@ -215,14 +218,14 @@ async def drop_player(
     season_year: Optional[int] = None,
     confirm: bool = False,
 ) -> str:
-    """Drop a player from your team. Uses a confirmation pattern: first call (confirm=false) previews the changes, second call (confirm=true) executes them.
+    """Baseball only; unavailable for football. Drop a player from your team. Uses a confirmation pattern: first call (confirm=false) previews the changes, second call (confirm=true) executes them.
 
     Args:
         team_id: Team ID (1-based index)
         player_id: ESPN player ID to drop
         league_id: ESPN League ID (defaults to configured league)
         scoring_period_id: Scoring period (week) for transaction (defaults to current period)
-        season_year: Season year (defaults to current year)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
         confirm: If false (default), returns a preview of transaction. If true, executes the drop transaction.
     """
     return await transaction_tools.handle_drop_player(
@@ -248,7 +251,7 @@ async def claim_waiver(
     season_year: Optional[int] = None,
     confirm: bool = False,
 ) -> str:
-    """Submit a waiver claim with optional FAAB bid. Uses a confirmation pattern: first call (confirm=false) previews the changes, second call (confirm=true) executes them. Waiver claims are processed during waiver periods and have a pending status until processed. If your roster is full, you must specify a player to drop.
+    """Baseball only; unavailable for football. Submit a waiver claim with optional FAAB bid. Uses a confirmation pattern: first call (confirm=false) previews the changes, second call (confirm=true) executes them. Waiver claims are processed during waiver periods and have a pending status until processed. If your roster is full, you must specify a player to drop.
 
     Args:
         team_id: Team ID (1-based index)
@@ -257,7 +260,7 @@ async def claim_waiver(
         bid_amount: FAAB bid amount (defaults to 0 for free waiver claim)
         league_id: ESPN League ID (defaults to configured league)
         scoring_period_id: Scoring period (week) for transaction (defaults to current period)
-        season_year: Season year (defaults to current year)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
         confirm: If false (default), returns a preview of waiver claim. If true, executes the waiver claim.
     """
     return await transaction_tools.handle_claim_waiver(
@@ -283,14 +286,14 @@ async def cancel_waiver(
     season_year: Optional[int] = None,
     confirm: bool = False,
 ) -> str:
-    """Cancel a pending waiver claim. Uses a confirmation pattern: first call (confirm=false) previews the cancellation, second call (confirm=true) executes it. You need the transaction ID from the original waiver claim to cancel it.
+    """Baseball only; unavailable for football. Cancel a pending waiver claim. Uses a confirmation pattern: first call (confirm=false) previews the cancellation, second call (confirm=true) executes it. You need the transaction ID from the original waiver claim to cancel it.
 
     Args:
         team_id: Team ID (1-based index)
         transaction_id: Transaction ID from the original waiver claim response
         league_id: ESPN League ID (defaults to configured league)
         scoring_period_id: Scoring period (week) for transaction (defaults to current period)
-        season_year: Season year (defaults to current year)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
         confirm: If false (default), returns a preview of cancellation. If true, executes the waiver claim cancellation.
     """
     return await transaction_tools.handle_cancel_waiver(
@@ -318,7 +321,7 @@ async def propose_trade(
     season_year: Optional[int] = None,
     confirm: bool = False,
 ) -> str:
-    """Propose a trade with another team. Uses a confirmation pattern: first call (confirm=false) previews the trade, second call (confirm=true) sends it. Returns a transaction ID that can be used to cancel the proposal.
+    """Baseball only; unavailable for football. Propose a trade with another team. Uses a confirmation pattern: first call (confirm=false) previews the trade, second call (confirm=true) sends it. Returns a transaction ID that can be used to cancel the proposal.
 
     Args:
         team_id: Your team ID (1-based index)
@@ -329,7 +332,7 @@ async def propose_trade(
         expiration_days: Days until the trade offer expires (default: 7)
         league_id: ESPN League ID (defaults to configured league)
         scoring_period_id: Scoring period for the transaction (defaults to current)
-        season_year: Season year (defaults to current year)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
         confirm: If false (default), returns a preview of the trade. If true, sends the trade proposal.
     """
     return await transaction_tools.handle_propose_trade(
@@ -357,14 +360,14 @@ async def cancel_trade(
     season_year: Optional[int] = None,
     confirm: bool = False,
 ) -> str:
-    """Cancel a pending trade proposal you sent. Uses a confirmation pattern: first call (confirm=false) previews the cancellation, second call (confirm=true) executes it. You need the transaction ID from the original trade proposal.
+    """Baseball only; unavailable for football. Cancel a pending trade proposal you sent. Uses a confirmation pattern: first call (confirm=false) previews the cancellation, second call (confirm=true) executes it. You need the transaction ID from the original trade proposal.
 
     Args:
         team_id: Your team ID (1-based index)
         transaction_id: Transaction ID from the original trade proposal
         league_id: ESPN League ID (defaults to configured league)
         scoring_period_id: Scoring period for the transaction (defaults to current)
-        season_year: Season year (defaults to current year)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
         confirm: If false (default), returns a preview. If true, cancels the trade proposal.
     """
     return await transaction_tools.handle_cancel_trade(
@@ -388,14 +391,14 @@ async def accept_trade(
     season_year: Optional[int] = None,
     confirm: bool = False,
 ) -> str:
-    """Accept a pending trade offer from another team. Uses a confirmation pattern: first call (confirm=false) previews the acceptance, second call (confirm=true) executes it. You need the transaction ID from the trade proposal.
+    """Baseball only; unavailable for football. Accept a pending trade offer from another team. Uses a confirmation pattern: first call (confirm=false) previews the acceptance, second call (confirm=true) executes it. You need the transaction ID from the trade proposal.
 
     Args:
         team_id: Your team ID (1-based index)
         transaction_id: Transaction ID of the trade proposal to accept
         league_id: ESPN League ID (defaults to configured league)
         scoring_period_id: Scoring period for the transaction (defaults to current)
-        season_year: Season year (defaults to current year)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
         confirm: If false (default), returns a preview. If true, accepts the trade.
     """
     return await transaction_tools.handle_accept_trade(
@@ -420,7 +423,7 @@ async def decline_trade(
     season_year: Optional[int] = None,
     confirm: bool = False,
 ) -> str:
-    """Decline a trade offer from another team. Uses a confirmation pattern: first call (confirm=false) previews the decline, second call (confirm=true) executes it.
+    """Baseball only; unavailable for football. Decline a trade offer from another team. Uses a confirmation pattern: first call (confirm=false) previews the decline, second call (confirm=true) executes it.
 
     Args:
         team_id: Your team ID (1-based index)
@@ -428,7 +431,7 @@ async def decline_trade(
         comment: Optional reason for declining
         league_id: ESPN League ID (defaults to configured league)
         scoring_period_id: Scoring period for the transaction (defaults to current)
-        season_year: Season year (defaults to current year)
+        season_year: Season year (defaults to ESPN_SEASON_YEAR)
         confirm: If false (default), returns a preview. If true, declines the trade.
     """
     return await transaction_tools.handle_decline_trade(

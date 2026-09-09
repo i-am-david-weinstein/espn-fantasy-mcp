@@ -1,4 +1,4 @@
-"""ESPN Fantasy Baseball API client."""
+"""ESPN Fantasy Sports API client."""
 
 import json
 import requests
@@ -7,19 +7,21 @@ from typing import Optional, List, Dict, Tuple, Any
 from urllib.parse import unquote
 from rapidfuzz import process, fuzz
 from espn_api.baseball import League
-from espn_api.baseball.constant import STATS_MAP
+from espn_api.football import League as FootballLeague
+from espn_fantasy_mcp.sports import get_sport
 from espn_fantasy_mcp.config import Config
+from espn_fantasy_mcp.errors import ClientError
 from espn_fantasy_mcp.models import Team, Player, LeagueSettings, RosterStatus
 
-# Module-level cache for player maps by league_id and year
-_player_map_cache: Dict[Tuple[int, int], Dict] = {}
+# Module-level cache is isolated by sport, league ID and year
+_player_map_cache: Dict[Tuple[str, int, int], Dict] = {}
 
 # ESPN API base URLs
-ESPN_WRITES_BASE_URL = "https://lm-api-writes.fantasy.espn.com/apis/v3/games/flb"
+ESPN_WRITES_BASE_URL = "https://lm-api-writes.fantasy.espn.com/apis/v3/games"
 
 
 class ESPNClient:
-    """Client for interacting with ESPN Fantasy Baseball API."""
+    """Client for interacting with ESPN Fantasy Sports API."""
 
     def __init__(
         self,
@@ -27,6 +29,7 @@ class ESPNClient:
         season_year: Optional[int] = None,
         espn_s2: Optional[str] = None,
         swid: Optional[str] = None,
+        sport: Optional[str] = None,
     ):
         """Initialize ESPN client.
 
@@ -35,7 +38,9 @@ class ESPNClient:
             season_year: Season year (defaults to config)
             espn_s2: ESPN S2 cookie (defaults to config, can be URL-encoded or decoded)
             swid: ESPN SWID cookie (defaults to config)
+            sport: baseball or football (defaults to ESPN_SPORT)
         """
+        self.sport = get_sport(sport if sport is not None else Config.ESPN_SPORT)
         self.league_id = int(league_id)
         self.season_year = season_year or Config.get_default_season_year()
 
@@ -49,17 +54,91 @@ class ESPNClient:
         self.league = self._connect()
 
     def _connect(self) -> League:
-        """Connect to ESPN Fantasy Baseball league.
+        """Connect to ESPN Fantasy Sports league.
 
         Returns:
             League object
         """
-        return League(
+        league_class = League if self.sport.name == "baseball" else FootballLeague
+        return league_class(
             league_id=self.league_id,
             year=self.season_year,
             espn_s2=self.espn_s2,
             swid=self.swid,
         )
+
+    def _resolve_team(self, team_id: int):
+        """Preserve documented 1-based selectors, never allow Python negative indexing."""
+        if type(team_id) is not int or not 1 <= team_id <= len(self.league.teams):
+            raise ClientError("team_id must be a valid 1-based team index")
+        return self.league.teams[team_id - 1]
+
+    def transaction_period(self) -> int:
+        data = self.league.espn_request.get_league()
+        period = data.get("status", {}).get("transactionScoringPeriod")
+        if type(period) is not int or period < 1:
+            raise ClientError("ESPN transaction scoring period is unavailable")
+        return period
+
+    def _roster_entries(self, actual_team_id: int, period: int) -> list:
+        data = self.league.espn_request.league_get(
+            params={"view": ["mRoster"], "scoringPeriodId": period}
+        )
+        for team in data.get("teams", []):
+            if team["id"] == actual_team_id:
+                return list(team["roster"]["entries"])
+        raise ClientError("Team missing from fresh ESPN roster")
+
+    def validate_lineup(self, team_id: int, moves: list, period: Optional[int] = None) -> int:
+        """Validate a fresh roster and schedule before preview and again before submission.
+
+        Conservative game-start guard applies to both sports. ESPN remains authoritative
+        for league-specific locks and roster capacity rules at submission time.
+        """
+        current = self.transaction_period()
+        if period is None:
+            period = current
+        if type(period) is not int or period != current:
+            raise ClientError("Lineup changes require the current transaction scoring period")
+        actual_id = self._resolve_team(team_id).team_id
+        entries = {entry["playerId"]: entry for entry in self._roster_entries(actual_id, period)}
+        schedule = self.league.espn_request.get_pro_schedule()
+        pro_teams = {team["id"]: team for team in schedule["settings"]["proTeams"]}
+        if not moves:
+            raise ClientError("Lineup moves cannot be empty")
+        seen = set()
+        for move in moves:
+            player_id, source, target = (
+                move.get(key) for key in ("player_id", "from_slot", "to_slot")
+            )
+            if any(type(value) is not int for value in (player_id, source, target)):
+                raise ClientError("Player and slot IDs must be integers")
+            if player_id in seen or source == target:
+                raise ClientError("Duplicate player or same-slot lineup move")
+            seen.add(player_id)
+            if source not in self.sport.positions or target not in self.sport.positions:
+                raise ClientError("Unknown lineup slot for configured sport")
+            entry = entries.get(player_id)
+            if entry is None or entry["lineupSlotId"] != source:
+                raise ClientError("Player missing or source slot changed; refresh lineup preview")
+            player = entry["playerPoolEntry"]["player"]
+            if target not in player.get("eligibleSlots", []):
+                raise ClientError("Player is not eligible for target lineup slot")
+            if entry.get("isLocked") or entry.get("isLineupLocked") or player.get("isLocked"):
+                raise ClientError("Player is locked")
+            pro_team = pro_teams.get(player.get("proTeamId"))
+            if pro_team is None:
+                raise ClientError("Player lock state unavailable; cannot submit lineup")
+            games = pro_team.get("proGamesByScoringPeriod", {}).get(str(period))
+            if games is None:
+                raise ClientError("Player schedule unavailable; cannot establish lock state")
+            now = datetime.now(timezone.utc).timestamp() * 1000
+            if any(
+                not isinstance(game.get("date"), (int, float)) or game["date"] <= now
+                for game in games
+            ):
+                raise ClientError("Player game started or lock state unavailable")
+        return period
 
     def _make_write_request(
         self, endpoint: str, data: Dict[str, Any], params: Optional[Dict[str, Any]] = None
@@ -75,9 +154,9 @@ class ESPNClient:
             Response JSON
 
         Raises:
-            requests.HTTPError: If request fails
+            ClientError: Sanitized rejection or uncertain submission outcome
         """
-        url = f"{ESPN_WRITES_BASE_URL}/seasons/{self.season_year}/segments/0/leagues/{self.league_id}{endpoint}"
+        url = f"{ESPN_WRITES_BASE_URL}/{self.sport.game}/seasons/{self.season_year}/segments/0/leagues/{self.league_id}{endpoint}"
 
         headers = {
             "Accept": "application/json",
@@ -90,10 +169,36 @@ class ESPNClient:
             k: v for k, v in {"espn_s2": self.espn_s2, "SWID": self.swid}.items() if v is not None
         }
 
-        response = requests.post(url, json=data, headers=headers, cookies=cookies, params=params)
-        response.raise_for_status()
-        result: Dict[str, Any] = response.json()
-        return result
+        if self.sport.name == "football" and data.get("type") != "ROSTER":
+            raise ClientError("Football add/drop, waivers and trades are not supported yet")
+        try:
+            response = requests.post(
+                url, json=data, headers=headers, cookies=cookies, params=params, timeout=30
+            )
+        except requests.RequestException:
+            raise ClientError(
+                "Submission outcome unknown; inspect a fresh roster before any retry"
+            ) from None
+        if response.status_code >= 500:
+            raise ClientError("Submission outcome unknown; inspect a fresh roster before any retry")
+        if response.status_code >= 400:
+            # Never echo response bodies, URLs, headers or cookies.
+            raise ClientError(f"ESPN rejected transaction (HTTP {response.status_code})")
+        try:
+            result = response.json()
+        except ValueError:
+            raise ClientError(
+                "Submission outcome unknown; invalid response; do not blindly retry"
+            ) from None
+        if not isinstance(result, dict):
+            raise ClientError(
+                "Submission outcome unknown; unexpected response; do not blindly retry"
+            )
+        return {
+            key: result[key]
+            for key in ("id", "status", "scoringPeriodId", "isPending")
+            if key in result
+        }
 
     def modify_lineup(
         self, team_id: int, moves: List[Dict[str, Any]], scoring_period_id: Optional[int] = None
@@ -106,7 +211,7 @@ class ESPNClient:
                 - player_id: ESPN player ID
                 - from_slot: Current lineup slot ID
                 - to_slot: Target lineup slot ID
-            scoring_period_id: Scoring period (week) for the changes (defaults to current)
+            scoring_period_id: Scoring period (daily baseball / weekly football) for the changes (defaults to current)
 
         Returns:
             Transaction response from ESPN API
@@ -127,13 +232,11 @@ class ESPNClient:
                 ]
             )
         """
-        # Default to current scoring period if not specified
-        if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+        scoring_period_id = self.validate_lineup(team_id, moves, scoring_period_id)
 
         # Get the actual ESPN team ID from the team object
         # team_id parameter is 1-based index, but ESPN API needs actual team_id
-        espn_team = self.league.teams[team_id - 1]
+        espn_team = self._resolve_team(team_id)
         actual_team_id = espn_team.team_id
 
         # Build items array for the transaction
@@ -159,8 +262,23 @@ class ESPNClient:
             "items": items,
         }
 
-        # Make the request
-        return self._make_write_request("/transactions/", payload)
+        result = self._make_write_request("/transactions/", payload)
+        if result.get("status") != "EXECUTED":
+            raise ClientError(
+                "Lineup execution not confirmed; inspect a fresh roster before retrying"
+            )
+        try:
+            entries = self._roster_entries(actual_team_id, scoring_period_id)
+            slots = {entry["playerId"]: entry["lineupSlotId"] for entry in entries}
+            verified = all(slots.get(move["player_id"]) == move["to_slot"] for move in moves)
+        except Exception:
+            verified = False
+        if not verified:
+            raise ClientError(
+                "ESPN reported EXECUTED but fresh roster verification failed; do not retry blindly"
+            )
+        result["verified"] = True
+        return result
 
     def add_free_agent(
         self,
@@ -175,7 +293,7 @@ class ESPNClient:
             team_id: Team ID (1-based index for consistency with read operations)
             add_player_id: ESPN player ID to add
             drop_player_id: Optional ESPN player ID to drop (required if roster is full)
-            scoring_period_id: Scoring period (week) for the transaction (defaults to current)
+            scoring_period_id: Scoring period (daily baseball / weekly football) for the transaction (defaults to current)
 
         Returns:
             Transaction response from ESPN API
@@ -196,10 +314,10 @@ class ESPNClient:
         """
         # Default to current scoring period if not specified
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.transaction_period()
 
         # Get the actual ESPN team ID from the team object
-        espn_team = self.league.teams[team_id - 1]
+        espn_team = self._resolve_team(team_id)
         actual_team_id = espn_team.team_id
 
         # Build items array for the transaction
@@ -234,7 +352,7 @@ class ESPNClient:
         Args:
             team_id: Team ID (1-based index for consistency with read operations)
             player_id: ESPN player ID to drop
-            scoring_period_id: Scoring period (week) for the transaction (defaults to current)
+            scoring_period_id: Scoring period (daily baseball / weekly football) for the transaction (defaults to current)
 
         Returns:
             Transaction response from ESPN API
@@ -247,10 +365,10 @@ class ESPNClient:
         """
         # Default to current scoring period if not specified
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.transaction_period()
 
         # Get the actual ESPN team ID from the team object
-        espn_team = self.league.teams[team_id - 1]
+        espn_team = self._resolve_team(team_id)
         actual_team_id = espn_team.team_id
 
         # Build items array for the transaction
@@ -285,7 +403,7 @@ class ESPNClient:
             add_player_id: ESPN player ID to claim off waivers
             drop_player_id: Optional ESPN player ID to drop (required if roster is full)
             bid_amount: FAAB bid amount (defaults to 0 for free waiver claim)
-            scoring_period_id: Scoring period (week) for the transaction (defaults to current)
+            scoring_period_id: Scoring period (daily baseball / weekly football) for the transaction (defaults to current)
 
         Returns:
             Transaction response from ESPN API with isPending=True and transaction ID
@@ -307,10 +425,10 @@ class ESPNClient:
         """
         # Default to current scoring period if not specified
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.transaction_period()
 
         # Get the actual ESPN team ID from the team object
-        espn_team = self.league.teams[team_id - 1]
+        espn_team = self._resolve_team(team_id)
         actual_team_id = espn_team.team_id
 
         # Build items array for the transaction
@@ -346,7 +464,7 @@ class ESPNClient:
         Args:
             team_id: Team ID (1-based index for consistency with read operations)
             transaction_id: Transaction ID from the original waiver claim response
-            scoring_period_id: Scoring period (week) for the transaction (defaults to current)
+            scoring_period_id: Scoring period (daily baseball / weekly football) for the transaction (defaults to current)
 
         Returns:
             Transaction response from ESPN API with status="CANCELED"
@@ -369,10 +487,10 @@ class ESPNClient:
         """
         # Default to current scoring period if not specified
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.transaction_period()
 
         # Get the actual ESPN team ID from the team object
-        espn_team = self.league.teams[team_id - 1]
+        espn_team = self._resolve_team(team_id)
         actual_team_id = espn_team.team_id
 
         # Build transaction payload
@@ -404,7 +522,11 @@ class ESPNClient:
         """
         params = {
             "view": "mTransactions2",
-            "scoringPeriodId": self.league.currentMatchupPeriod,
+            "scoringPeriodId": (
+                self.transaction_period()
+                if self.sport.name == "football"
+                else self.league.currentMatchupPeriod
+            ),
         }
         filters = {
             "transactions": {"filterType": {"value": ["WAIVER", "TRADE_PROPOSAL", "TRADE_ACCEPT"]}}
@@ -419,7 +541,7 @@ class ESPNClient:
         # Resolve actual ESPN team ID for filtering
         actual_team_id = None
         if team_id is not None:
-            actual_team_id = self.league.teams[team_id - 1].team_id
+            actual_team_id = self._resolve_team(team_id).team_id
 
         team_map = {t.team_id: t.team_name for t in self.league.teams}
         player_map = self._get_player_map()
@@ -561,12 +683,12 @@ class ESPNClient:
             Transaction response with status="PENDING" and transaction ID
         """
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.transaction_period()
 
-        proposing_team = self.league.teams[team_id - 1]
+        proposing_team = self._resolve_team(team_id)
         proposing_actual_id = proposing_team.team_id
 
-        receiving_team = self.league.teams[receiving_team_id - 1]
+        receiving_team = self._resolve_team(receiving_team_id)
         receiving_actual_id = receiving_team.team_id
 
         items = []
@@ -625,9 +747,9 @@ class ESPNClient:
             Transaction response with status="CANCELED"
         """
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.transaction_period()
 
-        espn_team = self.league.teams[team_id - 1]
+        espn_team = self._resolve_team(team_id)
         actual_team_id = espn_team.team_id
 
         payload = {
@@ -659,9 +781,9 @@ class ESPNClient:
             Transaction response from ESPN API
         """
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.transaction_period()
 
-        espn_team = self.league.teams[team_id - 1]
+        espn_team = self._resolve_team(team_id)
         actual_team_id = espn_team.team_id
 
         payload = {
@@ -695,9 +817,9 @@ class ESPNClient:
             Transaction response with status="EXECUTED"
         """
         if scoring_period_id is None:
-            scoring_period_id = self.league.currentMatchupPeriod
+            scoring_period_id = self.transaction_period()
 
-        espn_team = self.league.teams[team_id - 1]
+        espn_team = self._resolve_team(team_id)
         actual_team_id = espn_team.team_id
 
         payload = {
@@ -727,7 +849,7 @@ class ESPNClient:
         raw_settings = raw_data.get("settings", {})
 
         # Build stat ID to name mapping from STATS_MAP
-        stat_id_map = {str(stat_id): stat_name for stat_id, stat_name in STATS_MAP.items()}
+        stat_id_map = {str(stat_id): stat_name for stat_id, stat_name in self.sport.stats.items()}
 
         # Pitching stat names to identify them
         pitching_stat_names = {
@@ -781,6 +903,16 @@ class ESPNClient:
 
         stat_categories = {"batting": sorted(batting_stats), "pitching": sorted(pitching_stats)}
 
+        if self.sport.name == "football":
+            stat_categories = {
+                "football": sorted(
+                    {
+                        stat_id_map.get(str(item["statId"]), str(item["statId"]))
+                        for item in scoring_items
+                    }
+                )
+            }
+
         return LeagueSettings(
             league_id=str(self.league_id),
             name=settings.name,
@@ -788,7 +920,9 @@ class ESPNClient:
             team_count=settings.team_count,
             playoff_team_count=settings.playoff_team_count,
             reg_season_count=settings.reg_season_count,
-            scoring_type=settings.scoring_type,
+            scoring_type=raw_settings.get("scoringSettings", {}).get(
+                "scoringType", getattr(settings, "scoring_type", "UNKNOWN")
+            ),
             # Raw settings objects from ESPN API
             acquisition_settings=raw_settings.get("acquisitionSettings", {}),
             draft_settings=raw_settings.get("draftSettings", {}),
@@ -815,13 +949,24 @@ class ESPNClient:
         Returns:
             Team object
         """
-        espn_team = self.league.teams[team_id - 1]
+        espn_team = self._resolve_team(team_id)
 
-        owners = getattr(espn_team, "owners", [])
+        owners = [
+            (
+                (
+                    " ".join(str(owner.get(key, "")) for key in ("firstName", "lastName")).strip()
+                    or "Unknown"
+                )
+                if isinstance(owner, dict)
+                else str(owner)
+            )
+            for owner in getattr(espn_team, "owners", [])
+        ]
         primary_owner = owners[0] if owners else "Unknown"
 
         return Team(
             team_id=team_id,
+            espn_team_id=espn_team.team_id,
             team_name=espn_team.team_name,
             team_abbrev=espn_team.team_abbrev,
             owners=owners,
@@ -842,12 +987,25 @@ class ESPNClient:
         """
         teams = []
         for idx, espn_team in enumerate(self.league.teams):
-            owners = getattr(espn_team, "owners", [])
+            owners = [
+                (
+                    (
+                        " ".join(
+                            str(owner.get(key, "")) for key in ("firstName", "lastName")
+                        ).strip()
+                        or "Unknown"
+                    )
+                    if isinstance(owner, dict)
+                    else str(owner)
+                )
+                for owner in getattr(espn_team, "owners", [])
+            ]
             primary_owner = owners[0] if owners else "Unknown"
 
             teams.append(
                 Team(
                     team_id=idx + 1,
+                    espn_team_id=espn_team.team_id,
                     team_name=espn_team.team_name,
                     team_abbrev=espn_team.team_abbrev,
                     owners=owners,
@@ -874,7 +1032,7 @@ class ESPNClient:
         Returns:
             List of Player objects
         """
-        espn_team = self.league.teams[team_id - 1]
+        espn_team = self._resolve_team(team_id)
         players = []
 
         for espn_player in espn_team.roster:
@@ -907,6 +1065,8 @@ class ESPNClient:
         Returns:
             List of Player objects
         """
+        if position is not None and position not in self.sport.positions:
+            raise ClientError("Invalid position for configured sport")
         espn_players = self.league.free_agents(size=size, position=position)
         players = []
 
@@ -942,7 +1102,7 @@ class ESPNClient:
         Returns:
             Dictionary mapping player names to IDs and vice versa
         """
-        cache_key = (self.league_id, self.season_year)
+        cache_key = (self.sport.name, self.league_id, self.season_year)
 
         if cache_key not in _player_map_cache:
             # Cache the player_map from the league

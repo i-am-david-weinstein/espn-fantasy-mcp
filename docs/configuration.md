@@ -1,5 +1,13 @@
 # Configuration
 
+`ESPN_SPORT` selects `baseball` (default, `flb`) or `football` (`ffl`). Unknown values fail before connecting. Configure one sport per server process; there is no per-tool sport override. `ESPN_SEASON_YEAR` still defaults to 2024 for compatibility: set it explicitly for a current league.
+
+`ESPN_TEAM_ID` is the legacy **1-based team list selector**, not the ESPN URL team ID. Use `get_standings` and its `team_id` to select a team; `espn_team_id` exposes the actual ESPN ID. For example, teams with ESPN IDs `[42, 7]` have selectors `[1, 2]`. Zero, negative and out-of-range selectors are rejected. Writes resolve the selected team’s actual ID.
+
+Keep authentication in a private runtime environment or secret manager. Do not put actual cookies in chat, checked-in files, shell arguments/history, or shared MCP configurations. SWID supplies the authenticated member ID; ESPN_S2 and ESPN_SWID cookies authenticate requests.
+
+See [sport support](sport-support.md) for lineup restrictions and validation evidence.
+
 ## Installation Scopes
 
 `claude mcp add` supports three scopes. Choose based on whether you want credentials private to you or shared with a team.

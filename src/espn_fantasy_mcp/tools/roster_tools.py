@@ -1,7 +1,8 @@
 """Roster management MCP tools."""
 
 import json
-from espn_api.baseball.constant import POSITION_MAP
+from espn_fantasy_mcp.errors import safe_error
+from espn_fantasy_mcp.sports import get_sport
 from espn_fantasy_mcp.espn_client import ESPNClient
 from espn_fantasy_mcp.config import Config
 
@@ -14,6 +15,7 @@ async def handle_modify_lineup(arguments: dict) -> str:
     scoring_period_id = arguments.get("scoring_period_id")
     season_year = arguments.get("season_year") or Config.get_default_season_year()
     confirm = arguments.get("confirm", False)
+    positions = get_sport(Config.ESPN_SPORT).positions
 
     if not league_id:
         raise ValueError("league_id is required")
@@ -55,7 +57,7 @@ async def handle_modify_lineup(arguments: dict) -> str:
             # Validate from_slot matches current position
             # player.lineup_slot is a string like "P" or "BE", convert from_slot to string for comparison
             current_slot_str = player.lineup_slot
-            from_slot_str = POSITION_MAP.get(from_slot, str(from_slot))
+            from_slot_str = positions.get(from_slot, str(from_slot))
 
             if current_slot_str != from_slot_str:
                 validation_errors.append(
@@ -69,7 +71,7 @@ async def handle_modify_lineup(arguments: dict) -> str:
                     "from_slot": from_slot,
                     "from_slot_name": from_slot_str,
                     "to_slot": to_slot,
-                    "to_slot_name": POSITION_MAP.get(to_slot, str(to_slot)),
+                    "to_slot_name": positions.get(to_slot, str(to_slot)),
                     "position": player.position,
                 }
             )
@@ -83,6 +85,8 @@ async def handle_modify_lineup(arguments: dict) -> str:
             }
             return json.dumps(response, indent=2)
 
+        scoring_period_id = client.validate_lineup(team_id, moves, scoring_period_id)
+
         # If not confirming, return preview
         if not confirm:
             response = {
@@ -91,7 +95,7 @@ async def handle_modify_lineup(arguments: dict) -> str:
                 "message": "Preview of lineup changes. Set confirm=true to execute.",
                 "team_id": team_id,
                 "team_name": client.get_team(team_id).team_name,
-                "scoring_period_id": scoring_period_id or client.league.currentMatchupPeriod,
+                "scoring_period_id": scoring_period_id,
                 "moves": move_details,
                 "instructions": "To execute these changes, call this tool again with confirm=true",
             }
@@ -107,7 +111,8 @@ async def handle_modify_lineup(arguments: dict) -> str:
         response = {
             "success": True,
             "executed": True,
-            "message": "Lineup changes executed successfully",
+            "message": "Lineup changes executed and verified against a fresh roster",
+            "verified": result.get("verified", False),
             "transaction_id": result.get("id"),
             "status": result.get("status"),
             "team_id": team_id,
@@ -122,7 +127,7 @@ async def handle_modify_lineup(arguments: dict) -> str:
         response = {
             "success": False,
             "error": type(e).__name__,
-            "message": str(e),
+            "message": safe_error(e),
         }
         return json.dumps(response, indent=2)
     except Exception as e:
@@ -130,6 +135,6 @@ async def handle_modify_lineup(arguments: dict) -> str:
         response = {
             "success": False,
             "error": type(e).__name__,
-            "message": f"Failed to modify lineup: {str(e)}",
+            "message": f"Failed to modify lineup: {safe_error(e)}",
         }
         return json.dumps(response, indent=2)

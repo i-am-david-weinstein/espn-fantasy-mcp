@@ -10,7 +10,7 @@ authors = [{name = "David Weinstein"}]
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
-keywords = ["mcp", "espn", "fantasy", "baseball", "api", "model-context-protocol"]
+keywords = ["mcp", "espn", "fantasy", "baseball", "football", "api", "model-context-protocol"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -24,7 +24,7 @@ classifiers = [
 ]
 dependencies = [
     "fastmcp>=2.0.0",
-    "espn-api>=0.30.0",
+    "espn-api>=0.46.0",
     "python-dotenv>=1.0.0",
     "rapidfuzz>=3.0.0",
 ]

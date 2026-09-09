@@ -1,6 +1,7 @@
 """Transaction management MCP tools."""
 
 import json
+from espn_fantasy_mcp.errors import safe_error, ClientError
 from espn_fantasy_mcp.espn_client import ESPNClient
 from espn_fantasy_mcp.config import Config
 
@@ -48,7 +49,7 @@ async def handle_get_pending_transactions(arguments: dict) -> str:
             {
                 "success": False,
                 "error": type(e).__name__,
-                "message": f"Failed to get pending transactions: {e}",
+                "message": f"Failed to get pending transactions: {safe_error(e)}",
             },
             indent=2,
         )
@@ -78,6 +79,8 @@ async def handle_add_free_agent(arguments: dict) -> str:
             espn_s2=Config.ESPN_S2,
             swid=Config.ESPN_SWID,
         )
+        if Config.ESPN_SPORT == "football":
+            raise ClientError("Football add/drop, waivers and trades are not supported yet")
 
         # Get player information
         add_player = client._find_player_by_id(add_player_id)
@@ -132,7 +135,11 @@ async def handle_add_free_agent(arguments: dict) -> str:
                 "message": "Preview of add/drop transaction. Set confirm=true to execute.",
                 "team_id": team_id,
                 "team_name": team.team_name,
-                "scoring_period_id": scoring_period_id or client.league.currentMatchupPeriod,
+                "scoring_period_id": (
+                    scoring_period_id
+                    if scoring_period_id is not None
+                    else client.transaction_period()
+                ),
                 "transaction": transaction_details,
                 "instructions": "To execute this transaction, call this tool again with confirm=true",
             }
@@ -162,7 +169,7 @@ async def handle_add_free_agent(arguments: dict) -> str:
 
     except Exception as e:
         # Handle HTTP errors specially to provide better error messages
-        error_msg = str(e)
+        error_msg = safe_error(e)
         if hasattr(e, "response") and hasattr(e.response, "json"):
             try:
                 error_data = e.response.json()
@@ -202,6 +209,8 @@ async def handle_drop_player(arguments: dict) -> str:
             espn_s2=Config.ESPN_S2,
             swid=Config.ESPN_SWID,
         )
+        if Config.ESPN_SPORT == "football":
+            raise ClientError("Football add/drop, waivers and trades are not supported yet")
 
         # Validate player is on roster
         roster = client.get_roster(team_id)
@@ -236,7 +245,11 @@ async def handle_drop_player(arguments: dict) -> str:
                 "message": "Preview of drop transaction. Set confirm=true to execute.",
                 "team_id": team_id,
                 "team_name": team.team_name,
-                "scoring_period_id": scoring_period_id or client.league.currentMatchupPeriod,
+                "scoring_period_id": (
+                    scoring_period_id
+                    if scoring_period_id is not None
+                    else client.transaction_period()
+                ),
                 "transaction": transaction_details,
                 "instructions": "To execute this transaction, call this tool again with confirm=true",
             }
@@ -265,7 +278,7 @@ async def handle_drop_player(arguments: dict) -> str:
 
     except Exception as e:
         # Handle HTTP errors specially to provide better error messages
-        error_msg = str(e)
+        error_msg = safe_error(e)
         if hasattr(e, "response") and hasattr(e.response, "json"):
             try:
                 error_data = e.response.json()
@@ -307,6 +320,8 @@ async def handle_claim_waiver(arguments: dict) -> str:
             espn_s2=Config.ESPN_S2,
             swid=Config.ESPN_SWID,
         )
+        if Config.ESPN_SPORT == "football":
+            raise ClientError("Football add/drop, waivers and trades are not supported yet")
 
         # Get player information
         add_player = client._find_player_by_id(add_player_id)
@@ -364,7 +379,11 @@ async def handle_claim_waiver(arguments: dict) -> str:
                 "message": "Preview of waiver claim. Set confirm=true to execute.",
                 "team_id": team_id,
                 "team_name": team.team_name,
-                "scoring_period_id": scoring_period_id or client.league.currentMatchupPeriod,
+                "scoring_period_id": (
+                    scoring_period_id
+                    if scoring_period_id is not None
+                    else client.transaction_period()
+                ),
                 "transaction": transaction_details,
                 "note": "Waiver claims are pending until processed during waiver period",
                 "instructions": "To execute this waiver claim, call this tool again with confirm=true",
@@ -399,7 +418,7 @@ async def handle_claim_waiver(arguments: dict) -> str:
 
     except Exception as e:
         # Handle HTTP errors specially to provide better error messages
-        error_msg = str(e)
+        error_msg = safe_error(e)
         if hasattr(e, "response") and hasattr(e.response, "json"):
             try:
                 error_data = e.response.json()
@@ -439,6 +458,8 @@ async def handle_cancel_waiver(arguments: dict) -> str:
             espn_s2=Config.ESPN_S2,
             swid=Config.ESPN_SWID,
         )
+        if Config.ESPN_SPORT == "football":
+            raise ClientError("Football add/drop, waivers and trades are not supported yet")
 
         # If not confirming, return preview
         if not confirm:
@@ -450,7 +471,11 @@ async def handle_cancel_waiver(arguments: dict) -> str:
                 "team_id": team_id,
                 "team_name": team.team_name,
                 "transaction_id": transaction_id,
-                "scoring_period_id": scoring_period_id or client.league.currentMatchupPeriod,
+                "scoring_period_id": (
+                    scoring_period_id
+                    if scoring_period_id is not None
+                    else client.transaction_period()
+                ),
                 "instructions": "To cancel this waiver claim, call this tool again with confirm=true",
             }
             return json.dumps(response, indent=2)
@@ -478,7 +503,7 @@ async def handle_cancel_waiver(arguments: dict) -> str:
 
     except Exception as e:
         # Handle HTTP errors specially to provide better error messages
-        error_msg = str(e)
+        error_msg = safe_error(e)
         if hasattr(e, "response") and hasattr(e.response, "json"):
             try:
                 error_data = e.response.json()
@@ -526,6 +551,8 @@ async def handle_propose_trade(arguments: dict) -> str:
             espn_s2=Config.ESPN_S2,
             swid=Config.ESPN_SWID,
         )
+        if Config.ESPN_SPORT == "football":
+            raise ClientError("Football add/drop, waivers and trades are not supported yet")
 
         # Validate send players are on proposing team's roster
         proposing_roster = client.get_roster(team_id)
@@ -621,7 +648,7 @@ async def handle_propose_trade(arguments: dict) -> str:
         return json.dumps(response, indent=2)
 
     except Exception as e:
-        error_msg = str(e)
+        error_msg = safe_error(e)
         if hasattr(e, "response") and hasattr(e.response, "json"):
             try:
                 error_data = e.response.json()
@@ -663,6 +690,8 @@ async def handle_cancel_trade(arguments: dict) -> str:
             espn_s2=Config.ESPN_S2,
             swid=Config.ESPN_SWID,
         )
+        if Config.ESPN_SPORT == "football":
+            raise ClientError("Football add/drop, waivers and trades are not supported yet")
 
         if not confirm:
             team = client.get_team(team_id)
@@ -701,7 +730,7 @@ async def handle_cancel_trade(arguments: dict) -> str:
         return json.dumps(response, indent=2)
 
     except Exception as e:
-        error_msg = str(e)
+        error_msg = safe_error(e)
         if hasattr(e, "response") and hasattr(e.response, "json"):
             try:
                 error_data = e.response.json()
@@ -743,6 +772,8 @@ async def handle_accept_trade(arguments: dict) -> str:
             espn_s2=Config.ESPN_S2,
             swid=Config.ESPN_SWID,
         )
+        if Config.ESPN_SPORT == "football":
+            raise ClientError("Football add/drop, waivers and trades are not supported yet")
 
         if not confirm:
             team = client.get_team(team_id)
@@ -781,7 +812,7 @@ async def handle_accept_trade(arguments: dict) -> str:
         return json.dumps(response, indent=2)
 
     except Exception as e:
-        error_msg = str(e)
+        error_msg = safe_error(e)
         if hasattr(e, "response") and hasattr(e.response, "json"):
             try:
                 error_data = e.response.json()
@@ -824,6 +855,8 @@ async def handle_decline_trade(arguments: dict) -> str:
             espn_s2=Config.ESPN_S2,
             swid=Config.ESPN_SWID,
         )
+        if Config.ESPN_SPORT == "football":
+            raise ClientError("Football add/drop, waivers and trades are not supported yet")
 
         if not confirm:
             team = client.get_team(team_id)
@@ -864,7 +897,7 @@ async def handle_decline_trade(arguments: dict) -> str:
         return json.dumps(response, indent=2)
 
     except Exception as e:
-        error_msg = str(e)
+        error_msg = safe_error(e)
         if hasattr(e, "response") and hasattr(e.response, "json"):
             try:
                 error_data = e.response.json()
