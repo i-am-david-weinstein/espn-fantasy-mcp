@@ -63,7 +63,7 @@ A successful lineup response requires `status=EXECUTED` and a new roster read
 showing every requested destination slot. A 409 is a rejection, including
 `TRAN_ROSTER_SAME_SLOT`. Network errors, timeouts, 5xx, malformed responses,
 non-EXECUTED status or failed verification are not successful-write evidence.
-The client makes one POST with a 30-second timeout and never automatically retries
+The client makes one POST with a 30-second timeout and never follows redirects or automatically retries
 mutations. Inspect a fresh roster or ESPN transaction history before resubmitting
 an uncertain operation. Verification can fail if ESPN reads lag behind execution.
 Non-lineup baseball writes retain their existing status handling and are not
@@ -80,7 +80,7 @@ verification failures. A contract test also runs the actual football Player pars
 Baseball regression coverage includes its eight non-lineup mutation builders and
 trade counterpart IDs, alongside the existing suite.
 
-Local checks on Python 3.14.7 with espn-api 0.46.0: `pytest` passed 198 tests;
+Local checks on Python 3.14.7 with espn-api 0.46.0: `pytest` passed 200 tests;
 `black --check src tests` (25.1.0), `mypy src tests`, and `git diff --check` passed.
 The existing CI matrix covers Python 3.11–3.14; only 3.14 was run locally.
 

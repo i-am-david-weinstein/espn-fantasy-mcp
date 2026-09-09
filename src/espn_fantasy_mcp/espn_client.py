@@ -173,12 +173,22 @@ class ESPNClient:
             raise ClientError("Football add/drop, waivers and trades are not supported yet")
         try:
             response = requests.post(
-                url, json=data, headers=headers, cookies=cookies, params=params, timeout=30
+                url,
+                json=data,
+                headers=headers,
+                cookies=cookies,
+                params=params,
+                timeout=30,
+                allow_redirects=False,
             )
         except requests.RequestException:
             raise ClientError(
                 "Submission outcome unknown; inspect a fresh roster before any retry"
             ) from None
+        if 300 <= response.status_code < 400:
+            raise ClientError(
+                "Submission outcome unknown; unexpected redirect; do not blindly retry"
+            )
         if response.status_code >= 500:
             raise ClientError("Submission outcome unknown; inspect a fresh roster before any retry")
         if response.status_code >= 400:

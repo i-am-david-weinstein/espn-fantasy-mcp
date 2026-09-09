@@ -163,6 +163,7 @@ def test_lineup_payload_routing_and_fresh_verification(sport_client):
     assert result["verified"] is True
     assert "memberId" not in result
     assert post.call_count == 1
+    assert post.call_args.kwargs["allow_redirects"] is False
     assert f"/games/{client.sport.game}/seasons/2026/" in post.call_args.args[0]
     payload = post.call_args.kwargs["json"]
     assert payload == {
@@ -232,6 +233,7 @@ def test_invalid_lineup_never_posts(sport_client, problem):
         "connection",
         "same_slot_409",
         "server",
+        "redirect",
         "invalid_json",
         "list",
         "pending",
@@ -254,6 +256,8 @@ def test_rejected_or_uncertain_submission_never_retries(sport_client, outcome):
             "type": "TRAN_ROSTER_SAME_SLOT",
             "memberId": "synthetic-secret",
         }
+    if outcome == "redirect":
+        response.status_code = 307
     if outcome == "server":
         response.status_code = 503
     if outcome == "invalid_json":
